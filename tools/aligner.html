@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>粵語小詞典 · 可視化音頻對齊工坊</title>
+  <style>
+    :root {
+      --primary: #d85a60;
+      --primary-hover: #c1484f;
+      --primary-soft: #fceced;
+      --ok: #2f855a;
+      --ok-soft: #e6f6ee;
+      --warn: #b7791f;
+      --warn-soft: #fef6e4;
+      --danger: #c53030;
+      --danger-soft: #fde8e8;
+      --bg: #faf6f5;
+      --card: #ffffff;
+      --ink: #2b1f21;
+      --muted: #6e5a5d;
+      --line: #e7d8da;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--ink);
+      font-family: "Noto Sans TC", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      font-size: 13.5px;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 頂部工具列 */
+    .topbar {
+      background: var(--card);
+      border-bottom: 2px solid var(--ink);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .title-group {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .badge {
+      background: var(--primary); color: #fff;
+      font-weight: 900; padding: 3px 8px; border-radius: 7px;
+      border: 1.5px solid var(--ink);
+    }
+    .title-group h1 {
+      margin: 0; font-size: 15.5px; font-weight: 900;
+    }
+    .global-stat {
+      font-size: 12px; color: var(--muted); font-weight: 700;
+      margin-left: 6px;
+    }
+
+    .btn-group {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+
+    button, .file-btn {
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1.5px solid var(--ink);
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.12s, transform 0.08s;
+      user-select: none;
+    }
+    button:hover, .file-btn:hover { background: var(--primary-soft); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); color: #fff; }
+    .btn-ok { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+    .btn-ok.active { background: var(--ok); color: #fff; }
+    .btn-warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+    .btn-sm { padding: 3px 7px; font-size: 11.5px; border-radius: 6px; }
+    .file-btn input { display: none; }
+
+    /* 字母切換列 */
+    .alpha-bar {
+      background: #fff7f7;
+      border-bottom: 1.5px solid var(--line);
+      padding: 6px 14px;
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .alpha-tab {
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1.5px solid var(--line);
+      background: var(--card);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .alpha-tab.active {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: #fff;
+    }
+    .diff-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 99px;
+      font-weight: 800;
+    }
+    .diff-ok { background: var(--ok-soft); color: var(--ok); }
+    .diff-pos { background: var(--warn-soft); color: var(--warn); }
+    .diff-neg { background: var(--danger-soft); color: var(--danger); }
+    .alpha-tab.active .diff-ok { background: #38a169; color: #fff; }
+    .alpha-tab.active .diff-pos { background: #dd6b20; color: #fff; }
+    .alpha-tab.active .diff-neg { background: #e53e3e; color: #fff; }
+
+    /* 波形與參數控制區 */
+    .workspace-top {
+      background: var(--card);
+      border-bottom: 1.5px solid var(--line);
+      padding: 8px 14px 10px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .param-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+    }
+    .param-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+    }
+    .param-item input[type="range"] {
+      width: 96px;
+      accent-color: var(--primary);
+    }
+    .param-val {
+      font-family: var(--mono);
+      min-width: 46px;
+      color: var(--primary);
+      font-weight: 800;
+    }
+
+    .wave-wrap {
+      position: relative;
+      height: 112px;
+      background: #1f191a;
+      border-radius: 10px;
+      border: 1.5px solid var(--ink);
+      overflow: hidden;
+    }
+    #waveCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .wave-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(31, 25, 26, 0.82);
+      color: #f7ecee;
+      font-weight: 700;
+      font-size: 13px;
+      gap: 10px;
+      padding: 0 16px;
+      text-align: center;
+    }
+    .wave-overlay.hidden { display: none; }
+
+    .wave-hint-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* 二分排查列 */
+    .bsearch-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #fff4e5;
+      border: 1.5px solid #dd6b20;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .bsearch-bar.open { display: flex; }
+
+    /* 主列表 */
+    .list-header {
+      background: #f3eaeb;
+      border-bottom: 1.5px solid var(--line);
+      padding: 6px 14px;
+      display: grid;
+      grid-template-columns: 52px 210px 175px 150px 1fr;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .list-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 14px 24px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 52px 210px 175px 150px 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 8px;
+      margin-bottom: 4px;
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 9px;
+      transition: border-color 0.1s, background 0.1s;
+    }
+    .row:hover { border-color: #ccaab0; }
+    .row.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .row.is-playing {
+      border-color: var(--ink);
+      background: #ffe3e5;
+    }
+    .row.is-extra {
+      background: #fffbeb;
+      border-style: dashed;
+      border-color: #dd6b20;
+    }
+    .row.is-missing {
+      background: #fff5f5;
+      border-style: dashed;
+      border-color: #e53e3e;
+    }
+    .row.is-suspect {
+      border-left: 5px solid #dd6b20;
+    }
+
+    .col-idx {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .col-head {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .head-main {
+      font-weight: 900;
+      font-size: 14.5px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .head-py {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+    .tag-sense { background: #f3e8ff; color: #6b46c1; }
+    .tag-hetero { background: #feebc8; color: #c05621; border: 1px solid #dd6b20; }
+    .tag-comma { background: #e6fffa; color: #2c7a7b; }
+    .tag-warn { background: #fed7d7; color: #c53030; }
+
+    .time-inputs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .time-inputs input {
+      width: 72px;
+      padding: 3px 5px;
+      border: 1.5px solid var(--line);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      background: #fff;
+    }
+    .time-inputs input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    .dur-info {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .dur-bar-bg {
+      height: 5px;
+      background: #eee;
+      border-radius: 99px;
+      overflow: hidden;
+      width: 110px;
+    }
+    .dur-bar-fill {
+      height: 100%;
+      background: var(--primary);
+    }
+    .dur-bar-fill.long { background: #dd6b20; }
+    .dur-bar-fill.short { background: #e53e3e; }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      background: var(--ink);
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s;
+      z-index: 99;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部主操作列 -->
+  <header class="topbar">
+    <div class="title-group">
+      <span class="badge">對齊工坊</span>
+      <h1>粵語小詞典 · 波形校對與批量修正</h1>
+      <span class="global-stat" id="globalStat">載入中…</span>
+    </div>
+    <div class="btn-group">
+      <label class="file-btn btn-warn" title="若直接雙擊 HTML 開啟，點此一次選取整個 audio 資料夾即可載入所有波形">
+        📂 掛載 audio 資料夾
+        <input type="file" id="folderInput" webkitdirectory multiple accept="audio/*" />
+      </label>
+      <label class="file-btn" title="單獨替換目前字母的 MP3">
+        🎵 換本字母 MP3
+        <input type="file" id="singleAudioInput" accept="audio/*" />
+      </label>
+      <button type="button" id="undoBtn" disabled title="撤銷本字母上一步操作 (Ctrl+Z)">↩ 撤銷</button>
+      <button type="button" id="toggleBSearchBtn" class="btn-warn">🎯 二分定位</button>
+      <button type="button" id="markDoneBtn" class="btn-ok">✓ 標記本字母完成</button>
+      <button type="button" id="clearDraftBtn" title="清除主詞典頁面的 localStorage 舊草稿，讓新匯出的 audio-map.js 立即生效">🧹 清主頁舊草稿</button>
+      <button type="button" id="exportBtn" class="btn-primary">⬇ 匯出 audio-map.js</button>
+    </div>
+  </header>
+
+  <!-- A-Z 字母頁籤列 -->
+  <nav class="alpha-bar" id="alphaBar"></nav>
+
+  <!-- 波形與即時重切控制面板 -->
+  <section class="workspace-top">
+    <div class="param-row">
+      <strong id="letterSummary" style="font-size:13.5px;">字母 A</strong>
+
+      <label class="param-item" title="低於此分貝視為靜音。底噪大調高（往右），聲音小調低（往左）">
+        噪音閾值
+        <input type="range" id="dbRange" min="-50" max="-15" step="1" value="-32" />
+        <span class="param-val" id="dbVal">-32 dB</span>
+      </label>
+
+      <label class="param-item" title="靜音持續超過此毫秒數才分開兩詞。歇後語被誤拆就調大；兩詞黏一起就調小">
+        最短停頓
+        <input type="range" id="silRange" min="120" max="1000" step="10" value="450" />
+        <span class="param-val" id="silVal">450 ms</span>
+      </label>
+
+      <label class="param-item" title="過濾比此毫秒更短的雜音">
+        最短詞長
+        <input type="range" id="minWordRange" min="60" max="450" step="10" value="180" />
+        <span class="param-val" id="minWordVal">180 ms</span>
+      </label>
+
+      <label class="param-item" style="cursor:pointer;">
+        <input type="checkbox" id="skipIntroChk" checked /> 跳過開頭字母報幕
+      </label>
+
+      <span id="previewCountBadge" style="font-family:var(--mono);font-weight:800;color:var(--ink);"></span>
+
+      <button type="button" id="autoTuneBtn" class="btn-sm btn-warn" title="自動搜尋最接近本字母詞頭數量的分貝與停頓參數">✨ 自動尋優</button>
+      <button type="button" id="applyDetectBtn" class="btn-sm btn-primary" title="用目前參數重新生成本字母全部音段（可 Ctrl+Z 撤銷）">⚡ 套用參數重切</button>
+      <button type="button" id="jumpSuspectBtn" class="btn-sm" title="跳到下一個異常時長或帶逗號／異音的疑似錯位項">🔎 跳至下個疑似點</button>
+    </div>
+
+    <!-- 縮放波形畫布 -->
+    <div class="wave-wrap">
+      <canvas id="waveCanvas"></canvas>
+      <div class="wave-overlay" id="waveOverlay">
+        <span id="waveStatusText">正在載入本字母波形…</span>
+      </div>
+    </div>
+
+    <div class="wave-hint-row">
+      <div>
+        <strong>波形操作：</strong>
+        拖曳紅框左右邊界微調起訖 ｜ <strong>點擊波形</strong>從該處試聽 ｜ <strong>Shift + 點擊紅框內</strong>在指定位置精準拆成兩段
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <label style="cursor:pointer;font-weight:700;color:var(--ink);">
+          <input type="checkbox" id="autoPlayChk" checked /> 切換詞條自動播
+        </label>
+        <label style="cursor:pointer;font-weight:700;color:var(--ink);">
+          語速
+          <select id="rateSel" style="border:1.5px solid var(--line);border-radius:5px;font-weight:700;">
+            <option value="1">1.0x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="0.75">0.75x</option>
+          </select>
+        </label>
+        <label style="cursor:pointer;font-weight:700;color:var(--ink);">
+          縮放
+          <select id="zoomSel" style="border:1.5px solid var(--line);border-radius:5px;font-weight:700;">
+            <option value="3">±3秒</option>
+            <option value="6" selected>±6秒</option>
+            <option value="12">±12秒</option>
+            <option value="25">±25秒</option>
+          </select>
+        </label>
+        <span>快捷鍵：<code>Space</code>播/停 <code>↑↓</code>上下條 <code>M</code>合併下段 <code>S</code>波谷拆段 <code>Del</code>刪音段</span>
+      </div>
+    </div>
+
+    <!-- 二分定位助手 -->
+    <div class="bsearch-bar" id="bsearchBar">
+      <div id="bsearchInfo">二分範圍：第 1 ~ 1 條 ｜ 正在聽第 1 條</div>
+      <div class="btn-group">
+        <button type="button" id="bsOkBtn" class="btn-sm btn-ok">✓ 讀音吻合，往後找 (1)</button>
+        <button type="button" id="bsBadBtn" class="btn-sm btn-danger">✗ 已經錯位，往前找 (2)</button>
+        <button type="button" id="bsReplayBtn" class="btn-sm">↺ 重聽 (R)</button>
+        <button type="button" id="bsResetBtn" class="btn-sm">重置範圍</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 列表表頭 -->
+  <div class="list-header">
+    <div>序號</div>
+    <div>詞頭與粵拼</div>
+    <div>起訖時間 (分:秒)</div>
+    <div>時長 / 間隙</div>
+    <div>防錯位操作（所有操作皆會自動連動後續詞條，支援 Ctrl+Z）</div>
+  </div>
+
+  <!-- 詞條與音段對照列表 -->
+  <main class="list-scroll" id="listScroll"></main>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- 載入現有詞典資料與時間軸 -->
+  <script src="../data.js"></script>
+  <script src="../audio-map.js"></script>
+
+  <script>
+  (function () {
+    const rawEntries = Array.isArray(window.DICT_ENTRIES) ? window.DICT_ENTRIES : [];
+    if (!rawEntries.length) {
+      document.getElementById("globalStat").textContent = "找不到 data.js，請將 aligner.html 放在與 data.js 同目錄！";
+      return;
+    }
+
+    const SAVE_KEY = "cantonese_aligner_workspace_v2";
+    const MAIN_DRAFT_KEY = "cantonese_dict_audio_draft_v1";
+    const FRAME_MS = 10; // 10ms 一幀（每秒 100 幀）
+
+    // ==================== 時間工具 ====================
+    function parseTime(str) {
+      if (str === null || str === undefined || str === "") return null;
+      const clean = String(str).trim();
+      if (!clean.includes(":")) {
+        const n = parseFloat(clean);
+        return Number.isNaN(n) ? null : n;
+      }
+      const p = clean.split(":").map(Number);
+      if (p.some(Number.isNaN)) return null;
+      if (p.length === 2) return p[0] * 60 + p[1];
+      if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+      return null;
+    }
+
+    function fmtTime(sec) {
+      if (sec === null || sec === undefined || Number.isNaN(sec)) return "";
+      const csTotal = Math.max(0, Math.round(sec * 100));
+      const mins = Math.floor(csTotal / 6000);
+      const cs = csTotal % 6000;
+      return `${mins}:${(cs / 100).toFixed(2).padStart(5, "0")}`;
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    // ==================== 解析初始詞頭分組 ====================
+    const entryById = new Map();
+    rawEntries.forEach((e) => entryById.set(e.id, e));
+
+    function buildDefaultGroups() {
+  const map = {};
+  for (const e of rawEntries) {
+    const lt = String(e.letter || "").trim().toUpperCase();
+    if (!lt) continue;
+    if (!map[lt]) map[lt] = [];
+    map[lt].push({ head: e.head, ids: [e.id] });
+  }
+  return map;
+}
+
+    function buildDefaultSegments(groupsByLetter) {
+      const times = window.DICT_AUDIO_TIMES || {};
+      const segsMap = {};
+      for (const lt of Object.keys(groupsByLetter)) {
+        const segs = [];
+        for (const grp of groupsByLetter[lt]) {
+          const raw = times[grp.ids[0]] || "";
+          if (!raw) {
+            segs.push(null);
+            continue;
+          }
+          const parts = raw.split("|").map((x) => x.trim());
+          let st = null, en = null;
+          if (parts.length >= 3) {
+            st = parseTime(parts[1]);
+            en = parseTime(parts[2]);
+          } else {
+            st = parseTime(parts[0]);
+            en = parseTime(parts[1]);
+          }
+          if (st !== null) {
+            segs.push({ start: st, end: en !== null ? en : st + 1.2 });
+          } else {
+            segs.push(null);
+          }
+        }
+        // 去掉尾部連續的 null（原本未對齊到的詞）
+        while (segs.length && segs[segs.length - 1] === null) segs.pop();
+        segsMap[lt] = segs;
+      }
+      return segsMap;
+    }
+
+    // ==================== 狀態管理 ====================
+    const defaultGroups = buildDefaultGroups();
+    const letters = Object.keys(defaultGroups).sort();
+    const audioFiles = Object.assign({}, window.DICT_AUDIO_FILES || {});
+    letters.forEach((lt) => {
+      if (!audioFiles[lt]) audioFiles[lt] = `audio/${lt}.mp3`;
+    });
+
+    const state = {
+      groups: defaultGroups,
+      segments: buildDefaultSegments(defaultGroups),
+      params: {},       // 每個字母的切分參數記憶
+      done: {},         // 已手動標記完成的字母
+      letter: letters[0] || "A",
+      activeIdx: 0,
+      undoStack: {},    // letter -> snapshots[]
+      localFiles: {},   // letter -> File (透過資料夾或單檔掛載)
+      waveCache: {},    // letter -> { duration, peak: Float32Array, rmsDb: Float32Array, url }
+      playing: false,
+      playEnd: null,
+      bsearch: { open: false, lo: 0, hi: 0, mid: 0 },
+      drag: null        // { mode: 'start'|'end', idx }
+    };
+
+    // 載入 localStorage 進度
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      if (saved && saved.segments && saved.groups) {
+        for (const lt of letters) {
+          if (Array.isArray(saved.groups[lt])) state.groups[lt] = saved.groups[lt];
+          if (Array.isArray(saved.segments[lt])) state.segments[lt] = saved.segments[lt];
+        }
+        state.params = saved.params || {};
+        state.done = saved.done || {};
+      }
+    } catch {}
+
+    function saveWorkspace() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          groups: state.groups,
+          segments: state.segments,
+          params: state.params,
+          done: state.done
+        }));
+      } catch {}
+    }
+
+    function getLetterParams(lt) {
+      if (!state.params[lt]) {
+        state.params[lt] = { noiseDb: -32, minSilMs: 450, minWordMs: 180, skipIntro: true };
+      }
+      return state.params[lt];
+    }
+
+    function pushUndo(lt) {
+      if (!state.undoStack[lt]) state.undoStack[lt] = [];
+      state.undoStack[lt].push({
+        groups: JSON.parse(JSON.stringify(state.groups[lt])),
+        segments: JSON.parse(JSON.stringify(state.segments[lt]))
+      });
+      if (state.undoStack[lt].length > 50) state.undoStack[lt].shift();
+      els.undoBtn.disabled = false;
+    }
+
+    function undoCurrent() {
+      const stack = state.undoStack[state.letter];
+      if (!stack || !stack.length) return;
+      const snap = stack.pop();
+      state.groups[state.letter] = snap.groups;
+      state.segments[state.letter] = snap.segments;
+      saveWorkspace();
+      renderAll();
+      toast("已撤銷上一步操作");
+    }
+
+    // ==================== DOM 引用 ====================
+    const els = {
+      globalStat: document.getElementById("globalStat"),
+      folderInput: document.getElementById("folderInput"),
+      singleAudioInput: document.getElementById("singleAudioInput"),
+      undoBtn: document.getElementById("undoBtn"),
+      toggleBSearchBtn: document.getElementById("toggleBSearchBtn"),
+      markDoneBtn: document.getElementById("markDoneBtn"),
+      clearDraftBtn: document.getElementById("clearDraftBtn"),
+      exportBtn: document.getElementById("exportBtn"),
+      alphaBar: document.getElementById("alphaBar"),
+      letterSummary: document.getElementById("letterSummary"),
+      dbRange: document.getElementById("dbRange"),
+      dbVal: document.getElementById("dbVal"),
+      silRange: document.getElementById("silRange"),
+      silVal: document.getElementById("silVal"),
+      minWordRange: document.getElementById("minWordRange"),
+      minWordVal: document.getElementById("minWordVal"),
+      skipIntroChk: document.getElementById("skipIntroChk"),
+      previewCountBadge: document.getElementById("previewCountBadge"),
+      autoTuneBtn: document.getElementById("autoTuneBtn"),
+      applyDetectBtn: document.getElementById("applyDetectBtn"),
+      jumpSuspectBtn: document.getElementById("jumpSuspectBtn"),
+      waveCanvas: document.getElementById("waveCanvas"),
+      waveOverlay: document.getElementById("waveOverlay"),
+      waveStatusText: document.getElementById("waveStatusText"),
+      autoPlayChk: document.getElementById("autoPlayChk"),
+      rateSel: document.getElementById("rateSel"),
+      zoomSel: document.getElementById("zoomSel"),
+      bsearchBar: document.getElementById("bsearchBar"),
+      bsearchInfo: document.getElementById("bsearchInfo"),
+      bsOkBtn: document.getElementById("bsOkBtn"),
+      bsBadBtn: document.getElementById("bsBadBtn"),
+      bsReplayBtn: document.getElementById("bsReplayBtn"),
+      bsResetBtn: document.getElementById("bsResetBtn"),
+      listScroll: document.getElementById("listScroll"),
+      toast: document.getElementById("toast")
+    };
+
+    let toastTimer = null;
+    function toast(msg) {
+      clearTimeout(toastTimer);
+      els.toast.textContent = msg;
+      els.toast.classList.add("show");
+      toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2400);
+    }
+
+    // ==================== 音頻解碼與靜音切分引擎 ====================
+    const audioEl = new Audio();
+    audioEl.preload = "auto";
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+
+    async function loadLetterWave(lt, forceReload) {
+      if (state.waveCache[lt] && !forceReload) {
+        bindAudioUrl(state.waveCache[lt].url);
+        els.waveOverlay.classList.add("hidden");
+        updatePreviewCount();
+        drawWaveform();
+        return;
+      }
+
+      els.waveOverlay.classList.remove("hidden");
+      els.waveStatusText.textContent = `正在解碼 ${lt}.mp3 波形…`;
+
+      try {
+        let arrayBuf;
+        let playUrl;
+
+        if (state.localFiles[lt]) {
+          const f = state.localFiles[lt];
+          arrayBuf = await f.arrayBuffer();
+          playUrl = URL.createObjectURL(f);
+        } else {
+          const path = "../" + (audioFiles[lt] || `audio/${lt}.mp3`);
+          const resp = await fetch(path);
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          arrayBuf = await resp.arrayBuffer();
+          playUrl = path;
+        }
+
+        const ctx = getAudioCtx();
+        const decoded = await ctx.decodeAudioData(arrayBuf);
+        const ch = decoded.getChannelData(0);
+        const sr = decoded.sampleRate;
+        const step = Math.max(1, Math.floor((sr * FRAME_MS) / 1000));
+        const frames = Math.ceil(ch.length / step);
+        const peak = new Float32Array(frames);
+        const rmsDb = new Float32Array(frames);
+
+        for (let f = 0; f < frames; f++) {
+          const start = f * step;
+          const end = Math.min(ch.length, start + step);
+          let sumSq = 0;
+          let pk = 0;
+          for (let i = start; i < end; i++) {
+            const v = ch[i];
+            const av = v < 0 ? -v : v;
+            if (av > pk) pk = av;
+            sumSq += v * v;
+          }
+          peak[f] = pk;
+          const rms = Math.sqrt(sumSq / Math.max(1, end - start));
+          rmsDb[f] = rms > 1e-6 ? 20 * Math.log10(rms) : -100;
+        }
+
+        if (state.waveCache[lt] && state.waveCache[lt].url.startsWith("blob:")) {
+          URL.revokeObjectURL(state.waveCache[lt].url);
+        }
+        state.waveCache[lt] = {
+          duration: decoded.duration,
+          peak,
+          rmsDb,
+          url: playUrl
+        };
+
+        if (state.letter === lt) {
+          bindAudioUrl(playUrl);
+          els.waveOverlay.classList.add("hidden");
+          updatePreviewCount();
+          drawWaveform();
+        }
+      } catch (err) {
+        // 即使無法 fetch 解碼波形（例如 file://），仍綁定 <audio> 讓播放正常運作
+        const fallbackPath = "../" + (audioFiles[lt] || `audio/${lt}.mp3`);
+        bindAudioUrl(fallbackPath);
+        if (state.letter === lt) {
+          els.waveOverlay.classList.remove("hidden");
+          els.waveStatusText.innerHTML =
+            `無法直接讀取波形（若以雙擊檔案開啟，請點右上角「📂 掛載 audio 資料夾」，或於終端執行 <code>py -m http.server 8000</code> 後造訪 localhost）`;
+          els.previewCountBadge.textContent = "";
+        }
+      }
+    }
+
+    function bindAudioUrl(url) {
+      if (audioEl.dataset.boundUrl !== url) {
+        stopPlayback();
+        audioEl.src = url;
+        audioEl.dataset.boundUrl = url;
+        audioEl.load();
+      }
+    }
+
+    function runSilenceDetect(wave, p) {
+      const { rmsDb, duration } = wave;
+      const n = rmsDb.length;
+      const minSilFrames = Math.max(1, Math.round(p.minSilMs / FRAME_MS));
+      const minWordSec = p.minWordMs / 1000;
+      const padStart = 0.04;
+      const padEnd = 0.06;
+
+      // 找出所有連續靜音區間
+      const silences = [];
+      let silStart = -1;
+      for (let i = 0; i < n; i++) {
+        if (rmsDb[i] < p.noiseDb) {
+          if (silStart === -1) silStart = i;
+        } else {
+          if (silStart !== -1) {
+            if (i - silStart >= minSilFrames) {
+              silences.push([(silStart * FRAME_MS) / 1000, (i * FRAME_MS) / 1000]);
+            }
+            silStart = -1;
+          }
+        }
+      }
+      if (silStart !== -1 && n - silStart >= minSilFrames) {
+        silences.push([(silStart * FRAME_MS) / 1000, duration]);
+      }
+
+      // 反推有聲詞段
+      const segs = [];
+      let cursor = 0;
+      for (const [st, en] of silences) {
+        if (st - cursor >= minWordSec) {
+          segs.push({
+            start: Math.max(0, +(cursor - padStart).toFixed(2)),
+            end: Math.min(duration, +(st + padEnd).toFixed(2))
+          });
+        }
+        cursor = en;
+      }
+      if (duration - cursor >= minWordSec) {
+        segs.push({
+          start: Math.max(0, +(cursor - padStart).toFixed(2)),
+          end: +duration.toFixed(2)
+        });
+      }
+
+      if (p.skipIntro && segs.length > 0) {
+        return segs.slice(1);
+      }
+      return segs;
+    }
+
+    function findSmartSplitTime(wave, seg) {
+      if (!wave) return +((seg.start + seg.end) / 2).toFixed(2);
+      const span = seg.end - seg.start;
+      const sFrame = Math.floor(((seg.start + span * 0.15) * 1000) / FRAME_MS);
+      const eFrame = Math.ceil(((seg.end - span * 0.15) * 1000) / FRAME_MS);
+      const { rmsDb } = wave;
+      // 尋找平滑後能量最低的波谷
+      let bestFrame = Math.floor((sFrame + eFrame) / 2);
+      let bestScore = Infinity;
+      for (let f = Math.max(1, sFrame); f < Math.min(rmsDb.length - 1, eFrame); f++) {
+        const avg = (rmsDb[f - 1] + rmsDb[f] + rmsDb[f + 1]) / 3;
+        if (avg < bestScore) {
+          bestScore = avg;
+          bestFrame = f;
+        }
+      }
+      return +((bestFrame * FRAME_MS) / 1000).toFixed(2);
+    }
+
+    function autoTuneCurrentLetter() {
+      const lt = state.letter;
+      const wave = state.waveCache[lt];
+      if (!wave) {
+        toast("請先掛載音頻以載入波形");
+        return;
+      }
+      const target = state.groups[lt].length;
+      const skipIntro = els.skipIntroChk.checked;
+      const minWordMs = Number(els.minWordRange.value);
+
+      let best = null;
+      const dbCandidates = [-44, -40, -37, -34, -32, -30, -28, -26, -24, -22, -19];
+      const silCandidates = [180, 220, 260, 300, 350, 400, 450, 520, 600, 700, 820];
+
+      for (const db of dbCandidates) {
+        for (const sil of silCandidates) {
+          const segs = runSilenceDetect(wave, { noiseDb: db, minSilMs: sil, minWordMs, skipIntro });
+          const diff = Math.abs(segs.length - target);
+          // 懲罰過長（>6s 可能是多個詞黏一起）或過短（<0.25s）的段
+          let penalty = 0;
+          for (const s of segs) {
+            const d = s.end - s.start;
+            if (d > 6.0) penalty += (d - 6.0) * 1.5;
+            if (d < 0.25) penalty += 1.0;
+          }
+          const score = diff * 10 + penalty;
+          if (!best || score < best.score) {
+            best = { db, sil, count: segs.length, score };
+          }
+        }
+      }
+
+      if (best) {
+        const p = getLetterParams(lt);
+        p.noiseDb = best.db;
+        p.minSilMs = best.sil;
+        syncParamUI();
+        updatePreviewCount();
+        drawWaveform();
+        toast(`建議參數：${best.db} dB / ${best.sil} ms（預計切出 ${best.count} 段，詞頭 ${target} 個），確認後請點「⚡ 套用參數重切」`);
+      }
+    }
+
+    // ==================== 精準播放控制 (requestAnimationFrame) ====================
+    let rafId = null;
+
+    function stopPlayback() {
+      state.playing = false;
+      state.playEnd = null;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      audioEl.pause();
+      document.querySelectorAll(".row.is-playing").forEach((r) => r.classList.remove("is-playing"));
+      drawWaveform();
+    }
+
+    function playRange(start, end, rowIdx) {
+      if (start === null || start === undefined) {
+        toast("此列目前沒有音段");
+        return;
+      }
+      stopPlayback();
+      audioEl.playbackRate = Number(els.rateSel.value) || 1;
+      audioEl.currentTime = Math.max(0, start);
+      state.playEnd = end;
+      state.playing = true;
+
+      if (rowIdx !== undefined) {
+        const rowEl = els.listScroll.querySelector(`.row[data-idx="${rowIdx}"]`);
+        if (rowEl) rowEl.classList.add("is-playing");
+      }
+
+      const p = audioEl.play();
+      if (p && p.catch) {
+        p.catch(() => {
+          stopPlayback();
+          toast("無法播放音頻，請先點右上角「📂 掛載 audio 資料夾」");
+        });
+      }
+
+      function tick() {
+        if (!state.playing || audioEl.paused) {
+          stopPlayback();
+          return;
+        }
+        drawWaveform();
+        if (state.playEnd !== null && audioEl.currentTime >= state.playEnd) {
+          stopPlayback();
+          return;
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function playRow(idx) {
+      const seg = state.segments[state.letter][idx];
+      if (!seg) {
+        toast("第 " + (idx + 1) + " 列沒有音頻區間");
+        return;
+      }
+      playRange(seg.start, seg.end, idx);
+    }
+
+    // ==================== 波形畫布渲染與互動 ====================
+    function getWaveWindow() {
+      const wave = state.waveCache[state.letter];
+      if (!wave) return null;
+      const segs = state.segments[state.letter];
+      const seg = segs[state.activeIdx];
+      const halfSpan = Number(els.zoomSel.value) || 6;
+      const center = seg ? (seg.start + seg.end) / 2 : (segs.length ? segs[segs.length - 1].end : 3);
+      let winStart = Math.max(0, center - halfSpan);
+      let winEnd = Math.min(wave.duration, winStart + halfSpan * 2);
+      winStart = Math.max(0, winEnd - halfSpan * 2);
+      return { winStart, winEnd, span: Math.max(0.5, winEnd - winStart) };
+    }
+
+    function drawWaveform() {
+      const canvas = els.waveCanvas;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const W = rect.width;
+      const H = rect.height;
+
+      ctx.fillStyle = "#1f191a";
+      ctx.fillRect(0, 0, W, H);
+
+      const wave = state.waveCache[state.letter];
+      if (!wave) return;
+      const win = getWaveWindow();
+      if (!win) return;
+
+      const t2x = (t) => ((t - win.winStart) / win.span) * W;
+      const segs = state.segments[state.letter];
+      const groups = state.groups[state.letter];
+
+      // 畫所有視窗內的音段底塊
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (!s || s.end < win.winStart || s.start > win.winEnd) continue;
+        const x1 = t2x(s.start);
+        const x2 = t2x(s.end);
+        const isActive = i === state.activeIdx;
+
+        ctx.fillStyle = isActive ? "rgba(216, 90, 96, 0.34)" : "rgba(255, 255, 255, 0.08)";
+        ctx.fillRect(x1, 16, Math.max(2, x2 - x1), H - 16);
+
+        ctx.strokeStyle = isActive ? "#ff7b82" : "rgba(255, 255, 255, 0.25)";
+        ctx.lineWidth = isActive ? 2 : 1;
+        ctx.strokeRect(x1, 16, Math.max(2, x2 - x1), H - 16);
+
+        // 詞頭標籤
+        const label = groups[i] ? `${i + 1}.${groups[i].head}` : `#${i + 1}(多餘)`;
+        ctx.fillStyle = isActive ? "#ffffff" : "#bfa9ac";
+        ctx.font = isActive ? "bold 11.5px sans-serif" : "10.5px sans-serif";
+        ctx.fillText(label.slice(0, 8), x1 + 4, 28);
+      }
+
+      // 畫波形振幅
+      const midY = 16 + (H - 16) / 2;
+      const maxH = (H - 28) / 2;
+      const { peak } = wave;
+      const startFrame = Math.floor((win.winStart * 1000) / FRAME_MS);
+      const endFrame = Math.min(peak.length, Math.ceil((win.winEnd * 1000) / FRAME_MS));
+      const barW = Math.max(1, W / Math.max(1, endFrame - startFrame));
+
+      ctx.fillStyle = "#8fd3c8";
+      for (let f = startFrame; f < endFrame; f++) {
+        const x = t2x((f * FRAME_MS) / 1000);
+        const h = Math.max(1, peak[f] * maxH);
+        ctx.fillRect(x, midY - h, Math.max(1, barW * 0.85), h * 2);
+      }
+
+      // 畫噪音閾值參考線
+      const curDb = Number(els.dbRange.value);
+      const threshAmp = Math.pow(10, curDb / 20);
+      const ty = threshAmp * maxH;
+      ctx.strokeStyle = "rgba(255, 196, 86, 0.7)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, midY - ty); ctx.lineTo(W, midY - ty);
+      ctx.moveTo(0, midY + ty); ctx.lineTo(W, midY + ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 時間刻尺
+      ctx.fillStyle = "#a38d90";
+      ctx.font = "10px monospace";
+      const stepSec = win.span <= 8 ? 1 : win.span <= 16 ? 2 : 5;
+      const firstTick = Math.ceil(win.winStart / stepSec) * stepSec;
+      for (let t = firstTick; t <= win.winEnd; t += stepSec) {
+        const x = t2x(t);
+        ctx.fillRect(x, 0, 1, 13);
+        ctx.fillText(fmtTime(t), x + 3, 11);
+      }
+
+      // 播放頭紅線
+      if (state.playing && audioEl.currentTime >= win.winStart && audioEl.currentTime <= win.winEnd) {
+        const px = t2x(audioEl.currentTime);
+        ctx.strokeStyle = "#fff176";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, 0); ctx.lineTo(px, H);
+        ctx.stroke();
+      }
+    }
+
+    // 波形滑鼠拖曳與 Shift+點擊拆段
+    els.waveCanvas.addEventListener("mousedown", (e) => {
+      const wave = state.waveCache[state.letter];
+      if (!wave) return;
+      const win = getWaveWindow();
+      const rect = els.waveCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const clickTime = +(win.winStart + (x / rect.width) * win.span).toFixed(2);
+      const segs = state.segments[state.letter];
+      const seg = segs[state.activeIdx];
+
+      // Shift + 點擊：直接在此游標處拆成兩段
+      if (e.shiftKey && seg && clickTime > seg.start + 0.08 && clickTime < seg.end - 0.08) {
+        splitSegmentAt(state.activeIdx, clickTime);
+        return;
+      }
+
+      // 檢查是否點到目前音段的左／右邊界（±8px）
+      if (seg) {
+        const x1 = ((seg.start - win.winStart) / win.span) * rect.width;
+        const x2 = ((seg.end - win.winStart) / win.span) * rect.width;
+        if (Math.abs(x - x1) <= 9) {
+          pushUndo(state.letter);
+          state.drag = { mode: "start", idx: state.activeIdx };
+          return;
+        }
+        if (Math.abs(x - x2) <= 9) {
+          pushUndo(state.letter);
+          state.drag = { mode: "end", idx: state.activeIdx };
+          return;
+        }
+      }
+
+      // 普通點擊：從該位置試聽 1.8 秒（或到目前段尾）
+      const endT = seg && clickTime >= seg.start && clickTime < seg.end ? seg.end : Math.min(wave.duration, clickTime + 1.8);
+      playRange(clickTime, endT);
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!state.drag) return;
+      const win = getWaveWindow();
+      if (!win) return;
+      const rect = els.waveCanvas.getBoundingClientRect();
+      const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+      const t = +(win.winStart + (x / rect.width) * win.span).toFixed(2);
+      const seg = state.segments[state.letter][state.drag.idx];
+      if (!seg) return;
+
+      if (state.drag.mode === "start") {
+        seg.start = Math.min(seg.end - 0.08, Math.max(0, t));
+      } else {
+        seg.end = Math.max(seg.start + 0.08, t);
+      }
+      // 只更新當前這列的輸入框與波形，流暢無卡頓
+      const rowEl = els.listScroll.querySelector(`.row[data-idx="${state.drag.idx}"]`);
+      if (rowEl) {
+        const inputs = rowEl.querySelectorAll("input.js-time");
+        if (inputs[0]) inputs[0].value = fmtTime(seg.start);
+        if (inputs[1]) inputs[1].value = fmtTime(seg.end);
+      }
+      drawWaveform();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!state.drag) return;
+      const idx = state.drag.idx;
+      state.drag = null;
+      saveWorkspace();
+      renderList();
+      playRow(idx);
+    });
+
+    // ==================== 核心防錯位操作 ====================
+    function mergeWithNext(idx) {
+      const segs = state.segments[state.letter];
+      if (!segs[idx] || !segs[idx + 1]) {
+        toast("無法合併：目前段或下一段為空");
+        return;
+      }
+      pushUndo(state.letter);
+      segs[idx] = { start: segs[idx].start, end: segs[idx + 1].end };
+      segs.splice(idx + 1, 1);
+      saveWorkspace();
+      renderAll();
+      toast(`已合併第 ${idx + 1} 與第 ${idx + 2} 段，後續全數前移 1 格`);
+      if (els.autoPlayChk.checked) playRow(idx);
+    }
+
+    function deleteSegment(idx) {
+      const segs = state.segments[state.letter];
+      if (idx >= segs.length) return;
+      pushUndo(state.letter);
+      segs.splice(idx, 1);
+      saveWorkspace();
+      renderAll();
+      toast(`已刪除第 ${idx + 1} 段音頻，後續全數前移 1 格`);
+      if (els.autoPlayChk.checked) playRow(idx);
+    }
+
+    function splitSegmentAt(idx, explicitTime) {
+      const segs = state.segments[state.letter];
+      const seg = segs[idx];
+      if (!seg) return;
+      const splitT = explicitTime !== undefined
+        ? explicitTime
+        : findSmartSplitTime(state.waveCache[state.letter], seg);
+
+      if (splitT <= seg.start + 0.05 || splitT >= seg.end - 0.05) {
+        toast("音段太短，無法拆分");
+        return;
+      }
+      pushUndo(state.letter);
+      segs.splice(idx, 1,
+        { start: seg.start, end: splitT },
+        { start: splitT, end: seg.end }
+      );
+      saveWorkspace();
+      renderAll();
+      toast(`已在 ${fmtTime(splitT)} 拆成兩段，後續全數後移 1 格`);
+      if (els.autoPlayChk.checked) playRow(idx);
+    }
+
+    function insertBlankAt(idx) {
+      const segs = state.segments[state.letter];
+      pushUndo(state.letter);
+      segs.splice(idx, 0, null);
+      saveWorkspace();
+      renderAll();
+      toast(`第 ${idx + 1} 詞已留空，後續音段後移 1 格`);
+    }
+
+    function copyPrevToHere(idx) {
+      const segs = state.segments[state.letter];
+      if (idx <= 0 || !segs[idx - 1]) {
+        toast("上一列沒有可複製的音段");
+        return;
+      }
+      pushUndo(state.letter);
+      segs.splice(idx, 0, { start: segs[idx - 1].start, end: segs[idx - 1].end });
+      saveWorkspace();
+      renderAll();
+      toast(`已複製上一詞音段給第 ${idx + 1} 詞，後續音段後移 1 格`);
+    }
+
+    function splitGroupSenses(idx) {
+      const groups = state.groups[state.letter];
+      const grp = groups[idx];
+      if (!grp || grp.ids.length <= 1) return;
+      pushUndo(state.letter);
+      const expanded = grp.ids.map((id) => ({ head: grp.head, ids: [id] }));
+      groups.splice(idx, 1, ...expanded);
+      saveWorkspace();
+      renderAll();
+      toast(`已將「${grp.head}」拆為 ${expanded.length} 條獨立對齊項`);
+    }
+
+    function mergeGroupWithPrev(idx) {
+      const groups = state.groups[state.letter];
+      if (idx <= 0 || !groups[idx] || !groups[idx - 1]) return;
+      if (groups[idx].head !== groups[idx - 1].head) return;
+      pushUndo(state.letter);
+      groups[idx - 1].ids.push(...groups[idx].ids);
+      groups.splice(idx, 1);
+      saveWorkspace();
+      renderAll();
+      toast(`已將同詞頭「${groups[idx - 1].head}」合併回單一發音組`);
+    }
+
+    // ==================== 二分定位器 ====================
+    function startBSearch() {
+      const groups = state.groups[state.letter];
+      state.bsearch = { open: true, lo: 0, hi: Math.max(0, groups.length - 1), mid: 0 };
+      els.bsearchBar.classList.add("open");
+      stepBSearch();
+    }
+
+    function stepBSearch() {
+      const bs = state.bsearch;
+      bs.mid = Math.floor((bs.lo + bs.hi) / 2);
+      const groups = state.groups[state.letter];
+      const head = groups[bs.mid] ? groups[bs.mid].head : "";
+
+      if (bs.lo >= bs.hi) {
+        els.bsearchInfo.innerHTML =
+          `🎯 <strong style="color:#c53030;">已鎖定首個錯位點：第 ${bs.mid + 1} 條「${esc(head)}」</strong>（請在此處或上一條做合併／刪除／拆分）`;
+      } else {
+        els.bsearchInfo.innerHTML =
+          `二分範圍：第 ${bs.lo + 1} ~ ${bs.hi + 1} 條 ｜ 正在抽聽 <strong>第 ${bs.mid + 1} 條「${esc(head)}」</strong>，對得上嗎？`;
+      }
+      selectRow(bs.mid, true, true);
+    }
+
+    // ==================== 視圖渲染 ====================
+    function renderAlphaBar() {
+      let okTotal = 0;
+      els.alphaBar.innerHTML = letters.map((lt) => {
+        const gLen = state.groups[lt].length;
+        const sLen = state.segments[lt].length;
+        const diff = sLen - gLen;
+        const isDone = Boolean(state.done[lt]);
+        if (diff === 0 || isDone) okTotal++;
+
+        let pillClass = "diff-ok";
+        let pillText = isDone ? "✓" : "0";
+        if (!isDone && diff > 0) { pillClass = "diff-pos"; pillText = "+" + diff; }
+        if (!isDone && diff < 0) { pillClass = "diff-neg"; pillText = String(diff); }
+
+        return `
+          <div class="alpha-tab ${lt === state.letter ? "active" : ""}" data-letter="${lt}">
+            <span>${lt}</span>
+            <span class="diff-pill ${pillClass}">${pillText}</span>
+          </div>
+        `;
+      }).join("");
+
+      els.globalStat.textContent = `已對齊/完成：${okTotal} / ${letters.length} 字母`;
+    }
+
+    function syncParamUI() {
+      const p = getLetterParams(state.letter);
+      els.dbRange.value = p.noiseDb;
+      els.dbVal.textContent = p.noiseDb + " dB";
+      els.silRange.value = p.minSilMs;
+      els.silVal.textContent = p.minSilMs + " ms";
+      els.minWordRange.value = p.minWordMs;
+      els.minWordVal.textContent = p.minWordMs + " ms";
+      els.skipIntroChk.checked = p.skipIntro;
+      els.markDoneBtn.classList.toggle("active", Boolean(state.done[state.letter]));
+      els.markDoneBtn.textContent = state.done[state.letter] ? "✓ 本字母已完成" : "✓ 標記本字母完成";
+      const stack = state.undoStack[state.letter];
+      els.undoBtn.disabled = !(stack && stack.length);
+    }
+
+    function updatePreviewCount() {
+      const lt = state.letter;
+      const wave = state.waveCache[lt];
+      if (!wave) {
+        els.previewCountBadge.textContent = "";
+        return;
+      }
+      const p = getLetterParams(lt);
+      const previewSegs = runSilenceDetect(wave, p);
+      const target = state.groups[lt].length;
+      const diff = previewSegs.length - target;
+      const color = diff === 0 ? "var(--ok)" : diff > 0 ? "var(--warn)" : "var(--danger)";
+      els.previewCountBadge.innerHTML =
+        `參數預覽：<span style="color:${color}">${previewSegs.length} 段（差 ${diff >= 0 ? "+" + diff : diff}）</span>`;
+    }
+
+    function isSuspectRow(grp, seg, prevSeg, nextSeg) {
+      if (!grp || !seg) return true;
+      const dur = seg.end - seg.start;
+      if (dur > 3.8 || dur < 0.32) return true;
+      if (grp.head.includes("，") || grp.head.includes("…")) return true;
+      if (grp.ids.length > 1) {
+        const pys = new Set(grp.ids.map((id) => (entryById.get(id) || {}).pinyin || ""));
+        if (pys.size > 1) return true;
+      }
+      return false;
+    }
+
+    function renderList() {
+      const lt = state.letter;
+      const groups = state.groups[lt];
+      const segs = state.segments[lt];
+      const totalRows = Math.max(groups.length, segs.length);
+      const diff = segs.length - groups.length;
+
+      els.letterSummary.innerHTML =
+        `字母 ${lt}：詞頭 <strong>${groups.length}</strong> ｜ 音段 <strong>${segs.length}</strong> ｜ ` +
+        `差值 <strong style="color:${diff === 0 ? "var(--ok)" : "var(--danger)"}">${diff >= 0 ? "+" + diff : diff}</strong>`;
+
+      if (state.activeIdx >= totalRows) state.activeIdx = Math.max(0, totalRows - 1);
+
+      const html = [];
+      for (let i = 0; i < totalRows; i++) {
+        const grp = groups[i] || null;
+        const seg = segs[i] || null;
+        const prevSeg = i > 0 ? segs[i - 1] : null;
+        const nextSeg = i + 1 < segs.length ? segs[i + 1] : null;
+
+        const isActive = i === state.activeIdx;
+        const isExtra = !grp && seg;
+        const isMissing = grp && !seg;
+        const suspect = isSuspectRow(grp, seg, prevSeg, nextSeg);
+
+        let headHtml = "";
+        if (grp) {
+          const firstEntry = entryById.get(grp.ids[0]) || {};
+          const pys = Array.from(new Set(grp.ids.map((id) => (entryById.get(id) || {}).pinyin || "").filter(Boolean)));
+          const isHetero = pys.length > 1;
+          const hasComma = grp.head.includes("，") || grp.head.includes("…");
+          const canMergePrev = i > 0 && groups[i - 1] && groups[i - 1].head === grp.head;
+
+          headHtml = `
+            <div class="head-main">
+              <span>${esc(grp.head)}</span>
+${firstEntry.sense ? `<span class="tag tag-sense">${esc(firstEntry.sense)}</span>` : ""}
+              ${grp.ids.length > 1 ? `<span class="tag tag-sense">${grp.ids.length}義項</span>` : ""}
+              ${isHetero ? `<span class="tag tag-hetero" title="多義項粵拼不同，請確認是否讀了兩次">異音</span>` : ""}
+              ${hasComma ? `<span class="tag tag-comma" title="帶逗號/長詞條，容易被拆成兩段">長詞</span>` : ""}
+              ${grp.ids.length > 1 ? `<button type="button" class="btn-sm js-split-sense" style="padding:1px 5px;font-size:10.5px;" title="拆分為獨立詞條分別對齊">拆義項</button>` : ""}
+              ${canMergePrev ? `<button type="button" class="btn-sm js-merge-sense" style="padding:1px 5px;font-size:10.5px;" title="與上一條同詞頭合併共用同一音段">併回上詞</button>` : ""}
+            </div>
+            <div class="head-py">${esc(pys.join(" / ") || firstEntry.pinyin || "")} <span style="opacity:.6">(${esc(grp.ids[0])})</span></div>
+          `;
+        } else {
+          headHtml = `<div class="head-main"><span class="tag tag-warn">多餘音段（無對應詞頭）</span></div>`;
+        }
+
+        let durHtml = `<span style="color:var(--danger)">無音段</span>`;
+        if (seg) {
+          const dur = Math.max(0, seg.end - seg.start);
+          const gap = prevSeg ? seg.start - prevSeg.end : null;
+          const pct = Math.min(100, (dur / 3.5) * 100);
+          const barCls = dur > 3.8 ? "long" : dur < 0.32 ? "short" : "";
+          durHtml = `
+            <div>
+              <strong>${dur.toFixed(2)}s</strong>
+              ${gap !== null ? `<span style="opacity:.75"> · 間隔 ${gap.toFixed(2)}s</span>` : ""}
+            </div>
+            <div class="dur-bar-bg"><div class="dur-bar-fill ${barCls}" style="width:${pct}%"></div></div>
+          `;
+        }
+
+        const cls = [
+          "row",
+          isActive ? "active" : "",
+          isExtra ? "is-extra" : "",
+          isMissing ? "is-missing" : "",
+          suspect && !isExtra && !isMissing ? "is-suspect" : ""
+        ].filter(Boolean).join(" ");
+
+        html.push(`
+          <div class="${cls}" data-idx="${i}">
+            <div class="col-idx">#${i + 1}</div>
+            <div class="col-head">${headHtml}</div>
+            <div class="time-inputs">
+              <input type="text" class="js-time js-st" value="${seg ? fmtTime(seg.start) : ""}" placeholder="起" />
+              <span>–</span>
+              <input type="text" class="js-time js-en" value="${seg ? fmtTime(seg.end) : ""}" placeholder="訖" />
+            </div>
+            <div class="dur-info">${durHtml}</div>
+            <div class="row-actions">
+              <button type="button" class="btn-sm btn-primary js-play" ${!seg ? "disabled" : ""}>▶ 播</button>
+              <button type="button" class="btn-sm js-merge" ${!(seg && nextSeg) ? "disabled" : ""} title="合併本段與下一段，後續全部前移 (M)">🔗 併下段</button>
+              <button type="button" class="btn-sm btn-danger js-del" ${i >= segs.length ? "disabled" : ""} title="刪除此音段，後續全部前移 (Del)">🗑 刪音段</button>
+              <button type="button" class="btn-sm btn-warn js-split" ${!seg ? "disabled" : ""} title="在波谷一分為二，後續全部後移 (S)">✂️ 拆兩段</button>
+              <button type="button" class="btn-sm js-blank" title="此詞無讀音，將本音段往後推給下一詞">⏭ 留空後推</button>
+              <button type="button" class="btn-sm js-copy-prev" ${!(i > 0 && prevSeg) ? "disabled" : ""} title="複用上一詞的讀音，並把目前音段往後推">📋 複用上段</button>
+            </div>
+          </div>
+        `);
+      }
+
+      els.listScroll.innerHTML = html.join("");
+    }
+
+    function renderAll() {
+      renderAlphaBar();
+      syncParamUI();
+      renderList();
+      updatePreviewCount();
+      drawWaveform();
+    }
+
+    function selectRow(idx, shouldScroll, forcePlay) {
+      const total = Math.max(state.groups[state.letter].length, state.segments[state.letter].length);
+      if (total === 0) return;
+      state.activeIdx = Math.max(0, Math.min(total - 1, idx));
+
+      els.listScroll.querySelectorAll(".row.active").forEach((r) => r.classList.remove("active"));
+      const rowEl = els.listScroll.querySelector(`.row[data-idx="${state.activeIdx}"]`);
+      if (rowEl) {
+        rowEl.classList.add("active");
+        if (shouldScroll) rowEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      drawWaveform();
+      if (forcePlay || els.autoPlayChk.checked) {
+        playRow(state.activeIdx);
+      }
+    }
+
+    function switchLetter(lt) {
+      stopPlayback();
+      state.letter = lt;
+      state.activeIdx = 0;
+      state.bsearch.open = false;
+      els.bsearchBar.classList.remove("open");
+      renderAll();
+      els.listScroll.scrollTop = 0;
+      loadLetterWave(lt, false);
+    }
+
+    // ==================== 匯出 audio-map.js ====================
+    function exportAudioMap() {
+      const outTimes = {};
+      let writtenCount = 0;
+
+      for (const lt of letters) {
+        const groups = state.groups[lt];
+        const segs = state.segments[lt];
+        for (let i = 0; i < groups.length; i++) {
+          const seg = segs[i];
+          if (!seg) continue;
+          const spec = `${fmtTime(seg.start)}|${fmtTime(seg.end)}`;
+          for (const eid of groups[i].ids) {
+            outTimes[eid] = spec;
+            writtenCount++;
+          }
+        }
+      }
+
+      const content =
+        "// 由《粵語小詞典》可視化音頻對齊工坊匯出\n" +
+        `window.DICT_AUDIO_FILES = ${JSON.stringify(audioFiles, null, 2)};\n\n` +
+        `window.DICT_AUDIO_TIMES = ${JSON.stringify(outTimes, null, 2)};\n`;
+
+      const blob = new Blob([content], { type: "application/javascript;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "audio-map.js";
+      a.click();
+      URL.revokeObjectURL(url);
+      toast(`已匯出 audio-map.js（共 ${writtenCount} 條詞條），覆蓋專案檔後重新整理主頁即可！`);
+    }
+
+    // ==================== 事件綁定 ====================
+    els.alphaBar.addEventListener("click", (e) => {
+      const tab = e.target.closest(".alpha-tab");
+      if (!tab) return;
+      switchLetter(tab.dataset.letter);
+    });
+
+    // 掛載整個 audio 資料夾
+    els.folderInput.addEventListener("change", () => {
+      const files = Array.from(els.folderInput.files || []);
+      let count = 0;
+      for (const f of files) {
+        if (!f.name.toLowerCase().endsWith(".mp3")) continue;
+        const m = f.name.match(/^([A-Za-z])(\.mp3|[-_])/);
+        const lt = (m ? m[1] : f.name[0]).toUpperCase();
+        if (letters.includes(lt)) {
+          state.localFiles[lt] = f;
+          delete state.waveCache[lt];
+          count++;
+        }
+      }
+      toast(`已掛載 ${count} 個字母 MP3 音頻檔！`);
+      loadLetterWave(state.letter, true);
+    });
+
+    // 單獨替換本字母 MP3
+    els.singleAudioInput.addEventListener("change", () => {
+      const f = els.singleAudioInput.files && els.singleAudioInput.files[0];
+      if (!f) return;
+      state.localFiles[state.letter] = f;
+      delete state.waveCache[state.letter];
+      toast(`已載入 ${state.letter} 音頻：${f.name}`);
+      loadLetterWave(state.letter, true);
+    });
+
+    // 參數即時滑動預覽
+    function onParamInput() {
+      const p = getLetterParams(state.letter);
+      p.noiseDb = Number(els.dbRange.value);
+      p.minSilMs = Number(els.silRange.value);
+      p.minWordMs = Number(els.minWordRange.value);
+      p.skipIntro = els.skipIntroChk.checked;
+      syncParamUI();
+      updatePreviewCount();
+      drawWaveform();
+    }
+    els.dbRange.addEventListener("input", onParamInput);
+    els.silRange.addEventListener("input", onParamInput);
+    els.minWordRange.addEventListener("input", onParamInput);
+    els.skipIntroChk.addEventListener("change", onParamInput);
+
+    els.autoTuneBtn.addEventListener("click", autoTuneCurrentLetter);
+
+    els.applyDetectBtn.addEventListener("click", () => {
+      const lt = state.letter;
+      const wave = state.waveCache[lt];
+      if (!wave) {
+        toast("請先掛載音頻以載入波形");
+        return;
+      }
+      pushUndo(lt);
+      state.segments[lt] = runSilenceDetect(wave, getLetterParams(lt));
+      saveWorkspace();
+      renderAll();
+      toast(`已用新參數重切字母 ${lt}（共 ${state.segments[lt].length} 段）`);
+    });
+
+    els.jumpSuspectBtn.addEventListener("click", () => {
+      const groups = state.groups[state.letter];
+      const segs = state.segments[state.letter];
+      const total = Math.max(groups.length, segs.length);
+      for (let offset = 1; offset <= total; offset++) {
+        const idx = (state.activeIdx + offset) % total;
+        if (isSuspectRow(groups[idx], segs[idx], segs[idx - 1], segs[idx + 1])) {
+          selectRow(idx, true, true);
+          return;
+        }
+      }
+      toast("本字母沒有標記出明顯疑似異常的條目");
+    });
+
+    els.zoomSel.addEventListener("change", drawWaveform);
+    els.rateSel.addEventListener("change", () => {
+      audioEl.playbackRate = Number(els.rateSel.value) || 1;
+    });
+
+    els.undoBtn.addEventListener("click", undoCurrent);
+
+    els.markDoneBtn.addEventListener("click", () => {
+      state.done[state.letter] = !state.done[state.letter];
+      saveWorkspace();
+      renderAlphaBar();
+      syncParamUI();
+    });
+
+    els.clearDraftBtn.addEventListener("click", () => {
+      localStorage.removeItem(MAIN_DRAFT_KEY);
+      toast("已清除主詞典頁面的舊打點草稿！");
+    });
+
+    els.exportBtn.addEventListener("click", exportAudioMap);
+
+    // 二分定位按鈕
+    els.toggleBSearchBtn.addEventListener("click", () => {
+      if (state.bsearch.open) {
+        state.bsearch.open = false;
+        els.bsearchBar.classList.remove("open");
+      } else {
+        startBSearch();
+      }
+    });
+    els.bsOkBtn.addEventListener("click", () => {
+      state.bsearch.lo = Math.min(state.bsearch.hi, state.bsearch.mid + 1);
+      stepBSearch();
+    });
+    els.bsBadBtn.addEventListener("click", () => {
+      state.bsearch.hi = state.bsearch.mid;
+      stepBSearch();
+    });
+    els.bsReplayBtn.addEventListener("click", () => playRow(state.bsearch.mid));
+    els.bsResetBtn.addEventListener("click", startBSearch);
+
+    // 列表點擊與輸入
+    els.listScroll.addEventListener("click", (e) => {
+      const row = e.target.closest(".row");
+      if (!row) return;
+      const idx = Number(row.dataset.idx);
+
+      if (e.target.closest(".js-play")) {
+        state.activeIdx = idx;
+        selectRow(idx, false, true);
+        return;
+      }
+      if (e.target.closest(".js-merge")) { state.activeIdx = idx; mergeWithNext(idx); return; }
+      if (e.target.closest(".js-del")) { state.activeIdx = idx; deleteSegment(idx); return; }
+      if (e.target.closest(".js-split")) { state.activeIdx = idx; splitSegmentAt(idx); return; }
+      if (e.target.closest(".js-blank")) { state.activeIdx = idx; insertBlankAt(idx); return; }
+      if (e.target.closest(".js-copy-prev")) { state.activeIdx = idx; copyPrevToHere(idx); return; }
+      if (e.target.closest(".js-split-sense")) { state.activeIdx = idx; splitGroupSenses(idx); return; }
+      if (e.target.closest(".js-merge-sense")) { state.activeIdx = idx; mergeGroupWithPrev(idx); return; }
+      if (e.target.tagName === "INPUT") {
+        if (state.activeIdx !== idx) selectRow(idx, false, false);
+        return;
+      }
+      selectRow(idx, false, false);
+    });
+
+    els.listScroll.addEventListener("change", (e) => {
+      if (!e.target.classList.contains("js-time")) return;
+      const row = e.target.closest(".row");
+      const idx = Number(row.dataset.idx);
+      const st = parseTime(row.querySelector(".js-st").value);
+      const en = parseTime(row.querySelector(".js-en").value);
+
+      pushUndo(state.letter);
+      const segs = state.segments[state.letter];
+      while (segs.length <= idx) segs.push(null);
+
+      if (st === null && en === null) {
+        segs[idx] = null;
+      } else {
+        const cur = segs[idx] || { start: 0, end: 1 };
+        const newSt = st !== null ? st : cur.start;
+        const newEn = en !== null ? Math.max(newSt + 0.05, en) : newSt + 1.0;
+        segs[idx] = { start: newSt, end: newEn };
+      }
+      saveWorkspace();
+      renderList();
+      drawWaveform();
+    });
+
+    // 鍵盤快捷鍵
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undoCurrent();
+        return;
+      }
+      if (document.activeElement && ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) {
+        return;
+      }
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (state.playing) stopPlayback();
+        else playRow(state.activeIdx);
+      } else if (e.key === "ArrowDown" || e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        selectRow(state.activeIdx + 1, true, false);
+      } else if (e.key === "ArrowUp" || e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        selectRow(state.activeIdx - 1, true, false);
+      } else if (e.key.toLowerCase() === "m") {
+        e.preventDefault();
+        mergeWithNext(state.activeIdx);
+      } else if (e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        splitSegmentAt(state.activeIdx);
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        deleteSegment(state.activeIdx);
+      } else if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        playRow(state.activeIdx);
+      } else if (state.bsearch.open && e.key === "1") {
+        e.preventDefault();
+        els.bsOkBtn.click();
+      } else if (state.bsearch.open && e.key === "2") {
+        e.preventDefault();
+        els.bsBadBtn.click();
+      }
+    });
+
+    window.addEventListener("resize", drawWaveform);
+
+    // 啟動
+    renderAll();
+    loadLetterWave(state.letter, false);
+  })();
+  </script>
+</body>
+</html>
