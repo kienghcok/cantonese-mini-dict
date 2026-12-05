@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>粵語小詞典 · 滾熱辣香港話</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 頂部精簡導航欄 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandBtn" title="返回全部詞條">
+        <span class="brand-badge">粵</span>
+        <div class="brand-text">
+          <h1>粵語小詞典</h1>
+          <span class="brand-sub" id="entryCountBadge">載入中…</span>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input
+          type="search"
+          id="searchInput"
+          class="search-input"
+          placeholder="搜詞頭、拼音（如 ba bei / baa bai）、釋義或例句…"
+          autocomplete="off"
+        />
+        <button type="button" id="clearSearchBtn" class="search-clear" aria-label="清除搜尋">✕</button>
+      </div>
+
+      <div class="toolbar-row">
+        <button type="button" id="pinyinSchemeBtn" class="tool-pill" title="切換注音方案：廣州話拼音 / 香港粵拼">廣拼</button>
+        <button type="button" id="favFilterBtn" class="tool-pill" title="只看收藏詞條">★ <span id="favCount">0</span></button>
+      </div>
+    </div>
+
+    <!-- 單行緊湊 A–Z 字母索引列 -->
+    <nav class="alpha-rail" id="alphaRail" aria-label="粵拼字母索引"></nav>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="main-wrap">
+    <div class="list-status-bar">
+      <div class="status-left" id="statusText">全部詞條</div>
+    </div>
+
+    <section class="dict-grid" id="dictGrid" aria-live="polite"></section>
+
+    <div class="pagination-bar" id="paginationBar"></div>
+  </main>
+
+  <!-- 底部浮動迷你播放器 -->
+  <div class="mini-player" id="miniPlayer" role="region" aria-label="音頻播放器">
+    <div class="mini-player-top">
+      <span class="mini-dot"></span>
+      <span class="mini-text" id="miniPlayerText">準備播放…</span>
+      <button type="button" id="miniStopBtn" class="mini-stop-btn">■ 停止</button>
+    </div>
+    <div class="mini-progress-track">
+      <div class="mini-progress-fill" id="miniProgressFill"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- 零依賴順序載入：詞典資料 → 音頻時間軸對照表 → 主程式 -->
+  <script src="data.js"></script>
+  <script src="audio-map.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
